@@ -1,0 +1,19 @@
+{
+  "timestamp": "2025-03-23T04:15:24.195Z",
+  "summary": {
+    "totalTests": 4,
+    "passedTests": 1,
+    "failedTests": 3,
+    "allSuccessful": false
+  },
+  "batches": [
+    {
+      "name": "basic",
+      "description": "Basic extreme precision tests",
+      "success": false,
+      "totalTests": 4,
+      "passedTests": 1,
+      "failedTests": 3
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+name: PrimeOS CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    
+    strategy:
+      matrix:
+        node-version: [18.x, 20.x]
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Use Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+    
+    - name: Install dependencies
+      run: npm ci
+    
+    - name: Run linter
+      run: npm run lint
+    
+    - name: Run tests (excluding memory-intensive tests)
+      run: npm run test:ci
+      
+    - name: Run verification tests
+      run: npm run test:verify
+
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Use Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18.x'
+        registry-url: 'https://npm.pkg.github.com'
+        scope: '@uor-foundation'
+        always-auth: true
+    
+    - name: Install dependencies
+      run: npm ci
+    
+    - name: Test (excluding memory-intensive tests)
+      run: npm run test:ci
+      
+    - name: Run verification tests
+      run: npm run test:verify
+      
+    - name: Run linter
+      run: npm run lint
+    
+    - name: Build
+      run: npm run build:prod
+    
+    - name: Version and Publish to GitHub Packages
+      # Uses registry-url and NODE_AUTH_TOKEN to authenticate
+      run: |
+        echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" > .npmrc
+        echo "@uor-foundation:registry=https://npm.pkg.github.com" >> .npmrc
+        
+        # Version is in format 1.0.0, we need to add the timestamp to make it unique
+        DATE_VERSION=$(date +%Y%m%d%H%M%S)
+        npm version prerelease --preid="build$DATE_VERSION" --no-git-tag-version
+        
+        # Now publish with the new version
+        npm publish
+      env:
+        NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
